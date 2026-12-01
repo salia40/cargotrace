@@ -60,14 +60,17 @@
                         <span>Pengecualian</span>
                     </a>
 
+                    @unless(Auth::user()->isCustomer())
                     <a href="{{ route('reports.index') }}"
                         class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition {{ request()->routeIs('reports.*') ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50' : 'text-emerald-100/80 hover:bg-emerald-900/60 hover:text-white' }}">
                         <span>📑</span>
                         <span>Laporan</span>
                     </a>
+                    @endunless
 
                     <div class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400/70">Master Data & Sistem</div>
 
+                    @unless(Auth::user()->isCustomer())
                     <a href="{{ route('carriers.index') }}"
                         class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition {{ request()->routeIs('carriers.*') ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/50' : 'text-emerald-100/80 hover:bg-emerald-900/60 hover:text-white' }}">
                         <span>🚢</span>
@@ -79,6 +82,7 @@
                         <span>🗺️</span>
                         <span>Lokasi & Fasilitas</span>
                     </a>
+                    @endunless
 
                     @if(Auth::user()->isAdmin())
                         <a href="{{ route('users.index') }}"

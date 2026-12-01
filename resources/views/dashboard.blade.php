@@ -146,10 +146,10 @@
             </div>
 
             <!-- Berita Logistik & Transportasi -->
-            <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-stone-200/80" x-data="{ activeCat: 'Semua' }">
+            <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-stone-200/80" x-data="newsBox()">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                     <h3 class="text-base font-bold text-gray-900">📰 Berita Logistik & Ekonomi Global</h3>
-                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                    <div class="flex flex-wrap gap-1.5 text-[11px]" x-show="results === null">
                         @foreach(['Semua', 'Logistik', 'Transportasi', 'Ekonomi', 'Dunia'] as $cat)
                             <button @click="activeCat = '{{ $cat }}'"
                                 :class="activeCat === '{{ $cat }}' ? 'bg-[#0b4635] text-white' : 'bg-stone-100 text-gray-600'"
@@ -157,13 +157,27 @@
                         @endforeach
                     </div>
                 </div>
+                <form x-on:submit.prevent="search()" class="flex gap-2 mb-3">
+                    <input type="search" x-model="q" maxlength="80" autocomplete="off"
+                        placeholder="Cari berita: pelabuhan, tarif kontainer, Suez, ekspor..."
+                        class="flex-1 min-w-0 rounded-xl border-gray-300 text-sm focus:border-emerald-700 focus:ring-emerald-700">
+                    <button type="submit" x-bind:disabled="loading"
+                        class="px-4 py-2 rounded-xl bg-[#0b4635] text-white text-sm font-semibold hover:bg-[#062c22] disabled:opacity-60 whitespace-nowrap">
+                        <span x-show="!loading">🔍 Cari</span>
+                        <span x-show="loading">Mencari...</span>
+                    </button>
+                    <button type="button" x-show="results !== null" x-on:click="clear()"
+                        class="px-3 py-2 rounded-xl bg-stone-100 text-gray-700 text-sm font-semibold whitespace-nowrap">Hapus</button>
+                </form>
+                <div x-show="error" x-text="error" class="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+                <div x-show="results !== null" x-text="statusText" class="mb-3 text-xs text-gray-500"></div>
                 @if(!empty($news[0]['offline']))
                     <div class="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
                         Tidak dapat mengambil berita terbaru (offline). Menampilkan contoh berita.
                     </div>
                 @endif
                 @php $newsIcons = ['Logistik' => '🚛', 'Transportasi' => '🚢', 'Ekonomi' => '📈', 'Dunia' => '🌍']; @endphp
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" style="max-height:54rem;overflow-y:auto;padding-right:4px">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" x-show="results === null" style="max-height:54rem;overflow-y:auto;padding-right:4px">
                     @foreach($news as $item)
                         <a href="{{ $item['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer"
                             x-show="activeCat === 'Semua' || activeCat === '{{ $item['category'] }}'"
@@ -192,9 +206,70 @@
                         </a>
                     @endforeach
                 </div>
+
+                <!-- Hasil pencarian -->
+                <div x-show="results !== null" class="grid grid-cols-1 sm:grid-cols-2 gap-4" style="max-height:54rem;overflow-y:auto;padding-right:4px">
+                    <template x-for="n in (results || [])" x-bind:key="n.url">
+                        <a x-bind:href="n.url" target="_blank" rel="noopener noreferrer"
+                            class="flex flex-col rounded-2xl overflow-hidden border border-stone-200/80 bg-white hover:shadow-lg hover:border-emerald-300 transition">
+                            <div style="position:relative;height:150px;background:linear-gradient(135deg,#0b4635,#14b8a6);overflow:hidden">
+                                <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.9">📰</div>
+                                <img x-show="n.image" x-bind:src="n.image" alt="" loading="lazy" referrerpolicy="no-referrer"
+                                    style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"
+                                    x-on:error="$el.style.display='none'">
+                                <span x-text="n.category" style="position:absolute;left:10px;top:10px;z-index:2;background:rgba(6,44,34,.85);color:#d1fae5;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px"></span>
+                            </div>
+                            <div class="p-4 flex flex-col flex-1">
+                                <div class="text-[11px] text-gray-500 mb-1.5">
+                                    <b class="text-emerald-800" x-text="n.source"></b>
+                                    <span x-show="n.time" x-text="' • ' + n.time"></span>
+                                </div>
+                                <h4 class="font-bold text-sm text-gray-900 leading-snug" x-text="n.title" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden"></h4>
+                                <p x-show="n.summary" x-text="n.summary" class="text-xs text-gray-600 mt-1.5" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden"></p>
+                                <span class="mt-auto pt-3 text-[11px] font-bold text-emerald-700">Baca selengkapnya ↗</span>
+                            </div>
+                        </a>
+                    </template>
+                </div>
             </div>
         </div>
     </div>
+
+    <script>
+        function newsBox() {
+            return {
+                activeCat: 'Semua', q: '', loading: false, results: null, error: '', lastQuery: '',
+                get statusText() {
+                    if (this.results === null) return '';
+                    return this.results.length
+                        ? this.results.length + ' hasil untuk "' + this.lastQuery + '"'
+                        : 'Tidak ada berita untuk "' + this.lastQuery + '". Coba kata kunci lain.';
+                },
+                async search() {
+                    const term = this.q.trim();
+                    if (term.length < 2) { this.error = 'Ketik minimal 2 karakter.'; return; }
+                    this.error = '';
+                    this.loading = true;
+                    try {
+                        const res = await fetch('{{ route('news.search') }}?q=' + encodeURIComponent(term), {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            credentials: 'same-origin'
+                        });
+                        if (res.status === 429) throw new Error('Terlalu banyak pencarian. Coba lagi sebentar lagi.');
+                        if (!res.ok) throw new Error('Pencarian gagal. Periksa koneksi internet.');
+                        const data = await res.json();
+                        this.results = data.items;
+                        this.lastQuery = term;
+                    } catch (e) {
+                        this.error = e.message || 'Pencarian gagal.';
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                clear() { this.q = ''; this.results = null; this.error = ''; }
+            };
+        }
+    </script>
 
     <script>
         // 1. Peta Global Leaflet.js

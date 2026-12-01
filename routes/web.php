@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NewsController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
@@ -19,15 +20,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/tracking', [OperationsController::class, 'tracking'])->name('tracking.index');
     Route::get('/exceptions', [OperationsController::class, 'exceptions'])->name('exceptions.index');
-    Route::get('/carriers', [OperationsController::class, 'carriers'])->name('carriers.index');
-    Route::get('/locations', [OperationsController::class, 'locations'])->name('locations.index');
-    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
-    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('/news/search', [NewsController::class, 'search'])->name('news.search')->middleware('throttle:20,1');
     Route::get('/notifications', [OperationsController::class, 'notifications'])->name('notifications.index');
     Route::post('/notifications/read', [OperationsController::class, 'markNotificationsRead'])->name('notifications.read');
 
     Route::middleware('role:admin,operator')->group(function () {
+        // Staff only: reports and master data (customers must not see these)
+        Route::get('/carriers', [OperationsController::class, 'carriers'])->name('carriers.index');
+        Route::get('/locations', [OperationsController::class, 'locations'])->name('locations.index');
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+        Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+
         Route::post('/shipments', [ShipmentController::class, 'store'])->name('shipments.store');
         Route::post('/shipments/{shipment}/tracking', [ShipmentController::class, 'addTrackingEvent'])->name('shipments.tracking.store');
         Route::post('/shipments/{shipment}/exceptions', [ShipmentController::class, 'reportException'])->name('shipments.exceptions.store');

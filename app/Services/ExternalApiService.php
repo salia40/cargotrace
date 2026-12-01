@@ -141,7 +141,7 @@ class ExternalApiService
 
         $items = [];
         $seen = [];
-        $memo = $this->fetchAllFeeds(); // semua feed diambil paralel (maks ~6 detik)
+        $memo = $this->cachedFeeds(); // semua feed diambil paralel (maks ~6 detik), di-cache 15 menit
 
         foreach ($this->newsFeeds() as $category => $feeds) {
             $items = array_merge($items, $this->collectCategory($category, $feeds, 3, $seen, $memo));
@@ -266,6 +266,104 @@ class ExternalApiService
         }
 
         return $memo;
+    }
+
+    /** Hasil semua feed, di-cache supaya pencarian dan dashboard tidak mengambil ulang. */
+    private function cachedFeeds(): array
+    {
+        $cached = Cache::get('cargotrace_feeds_v1');
+        if ($cached) {
+            return $cached;
+        }
+
+        $memo = $this->fetchAllFeeds();
+        $anyItems = false;
+        foreach ($memo as $m) {
+            if (! empty($m['items'])) {
+                $anyItems = true;
+                break;
+            }
+        }
+        Cache::put('cargotrace_feeds_v1', $memo, $anyItems ? now()->addMinutes(15) : now()->addMinutes(2));
+
+        return $memo;
+    }
+
+    /**
+     * Cari berita berdasarkan kata kunci.
+     * 1) Cocokkan dengan semua artikel dari feed media (bergambar).
+     * 2) Jika masih sedikit, lengkapi dengan hasil pencarian Google News RSS (tanpa gambar).
+     */
+    public function searchNews(string $query): array
+    {
+        $query = trim(mb_substr($query, 0, 80));
+        if (mb_strlen($query) < 2) {
+            return [];
+        }
+
+        $cacheKey = 'cargotrace_news_q_'.md5(mb_strtolower($query));
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+
+        $needle = mb_strtolower($query);
+        $memo = $this->cachedFeeds();
+        $local = [];
+
+        foreach ($this->newsFeeds() as $category => $feeds) {
+            foreach ($feeds as $feed) {
+                foreach ($memo[$feed['url']]['items'] ?? [] as $item) {
+                    if (isset($local[$item['title']])) {
+                        continue;
+                    }
+                    if (str_contains(mb_strtolower($item['title'].' '.$item['summary']), $needle)) {
+                        $local[$item['title']] = [
+                            'ts' => $item['time']?->getTimestamp() ?? 0,
+                            'category' => $category,
+                            'title' => $item['title'],
+                            'summary' => $item['summary'],
+                            'source' => $feed['source'],
+                            'time' => $item['time'] ? $item['time']->timezone(config('app.timezone'))->format('d M Y, H:i') : '',
+                            'url' => $item['url'],
+                            'image' => $item['image'],
+                            'offline' => false,
+                        ];
+                    }
+                }
+            }
+        }
+
+        usort($local, fn ($a, $b) => $b['ts'] <=> $a['ts']);
+        $local = $this->fillMissingImages(array_slice($local, 0, 8));
+
+        $results = $local;
+
+        if (count($results) < 8) {
+            $seen = array_column($results, 'title', 'title');
+            foreach ([
+                ['q' => $query, 'hl' => 'id', 'gl' => 'ID', 'ceid' => 'ID:id'],
+                ['q' => $query, 'hl' => 'en-US', 'gl' => 'US', 'ceid' => 'US:en'],
+            ] as $params) {
+                foreach ($this->fetchNewsRss($params, 'Pencarian', 8) as $item) {
+                    if (! isset($seen[$item['title']]) && count($results) < 12) {
+                        $seen[$item['title']] = true;
+                        $results[] = $item;
+                    }
+                }
+            }
+        }
+
+        $results = array_values(array_filter($results, fn ($i) => str_starts_with((string) ($i['url'] ?? ''), 'http')));
+        foreach ($results as &$r) {
+            unset($r['ts']);
+        }
+        unset($r);
+
+        if ($results) {
+            Cache::put($cacheKey, $results, now()->addMinutes(10));
+        }
+
+        return $results;
     }
 
     private function newsFeeds(): array

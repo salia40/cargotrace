@@ -147,6 +147,11 @@
                     </button>
                 </form>
 
+                <p class="mt-6 text-center text-sm text-gray-600">
+                    Belum punya akun?
+                    <a href="{{ route('register') }}" class="font-bold text-emerald-800 hover:underline">Daftar sebagai customer</a>
+                </p>
+
                 <div class="mt-8 text-center text-xs text-gray-400">
                     © {{ date('Y') }} CargoTrace. Sistem Manajemen Pengiriman.
                 </div>

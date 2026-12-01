@@ -22,6 +22,7 @@ class NewsCheck extends Command
         }
 
         Cache::forget('cargotrace_news_v3');
+        Cache::forget('cargotrace_feeds_v1');
         $news = $service->getLogisticsNews();
 
         $this->newLine();
