@@ -8,7 +8,7 @@ Platform tracking shipment berbasis Laravel + MySQL. Mendukung siklus hidup ship
 - Penanganan exception shipment
 - Dashboard dan laporan
 - Integrasi API eksternal (cuaca dan kurs mata uang)
-- Role-based access (...sebutkan role-nya)
+- Role-based access (admin, operator, customer)
 - REST API dengan autentikasi Laravel Sanctum
 
 ## Teknologi
@@ -34,10 +34,17 @@ php artisan serve
 
 Aplikasi berjalan di http://127.0.0.1:8000
 
+## Live Demo
+https://cargotrace-3992.ethiodeploy.app
+
+> Catatan: situs bisa "tidur" kalau lama tidak dibuka. Tunggu sekitar 1 menit sampai halaman login muncul.
+
 ## Akun Demo
 | Role | Email | Password |
 |------|-------|----------|
-| ... | ... | ... |
+| Admin | admin@cargotrace.test | password |
+| Operator | operator@cargotrace.test | password |
+| Customer | customer@cargotrace.test | password |
 
 ## Dokumentasi
 - ERD dan arsitektur: folder [`docs`](docs)
