@@ -15,4 +15,4 @@ RUN npm ci && npm run build || true
 
 RUN chmod -R 775 storage bootstrap/cache
 
-CMD php artisan migrate --force --seed && php artisan serve --host=0.0.0.0 --port=${PORT:-3000}
+CMD php artisan migrate --force  && php artisan serve --host=0.0.0.0 --port=${PORT:-3000}
